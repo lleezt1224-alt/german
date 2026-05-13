@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德语单词拼写助手</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f7f6; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 500px; text-align: center; }
+        .type-label { color: #888; font-size: 0.9rem; text-transform: uppercase; margin-bottom: 0.5rem; display: block; }
+        .english { font-size: 1.8rem; font-weight: bold; margin-bottom: 1.5rem; color: #2c3e50; }
+        input { width: 100%; padding: 12px; font-size: 1.1rem; border: 2px solid #ddd; border-radius: 6px; box-sizing: border-box; outline: none; transition: border-color 0.3s; }
+        input:focus { border-color: #3498db; }
+        .hint { margin-top: 1rem; font-size: 0.9rem; color: #666; }
+        .feedback { margin-top: 1.5rem; font-weight: bold; min-height: 1.2rem; }
+        .success { color: #27ae60; }
+        .error { color: #e74c3c; }
+        .stats { margin-top: 2rem; border-top: 1px solid #eee; padding-top: 1rem; font-size: 0.8rem; color: #999; }
+        .correct-answer { display: block; margin-top: 0.5rem; color: #e67e22; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <span id="typeLabel" class="type-label">分类加载中...</span>
+    <div id="english" class="english">准备好了吗？</div>
+    <input type="text" id="userInput" placeholder="输入德语内容..." autocomplete="off">
+    <div id="hint" class="hint"></div>
+    <div id="feedback" class="feedback"></div>
+    <div class="stats">
+        剩余: <span id="remaining">0</span> | 已学: <span id="completed">0</span>
+    </div>
+</div>
+
+<script>
+    // 提取自 image_3.png 到 image_10.png 的核心词汇数据
+    const vocabData = [
+        // 名词 (名词必须写冠词和复数)
+        { en: "Apple", de: "der Apfel, Äpfel", type: "Noun (m.)", hint: "格式: der Apfel, Äpfel" },
+        { en: "Banana", de: "die Banane, Bananen", type: "Noun (f.)", hint: "格式: die Banane, Bananen" },
+        { en: "Person", de: "der Mensch, Menschen", type: "Noun (m.)", hint: "来自 image_4.png" },
+        { en: "House", de: "das Haus, Häuser", type: "Noun (n.)", hint: "注意变音" },
+        { en: "City", de: "die Stadt, Städte", type: "Noun (f.)", hint: "来自 image_9.png" },
+        { en: "Bread", de: "das Brot, Brote", type: "Noun (n.)", hint: "来自 image_5.png" },
+        { en: "Milk", de: "die Milch", type: "Noun (f. Sg.)", hint: "无复数形式" },
+        { en: "Doctor (male)", de: "der Arzt, Ärzte", type: "Noun (m.)", hint: "来自 image_8.png" },
+        { en: "Language", de: "die Sprache, Sprachen", type: "Noun (f.)", hint: "来自 image_9.png" },
+        { en: "Number", de: "die Zahl, Zahlen", type: "Noun (f.)", hint: "来自 image_9.png" },
+        
+        // 动词 (要求输入：原形, 变位)
+        { en: "to see", de: "sehen, sieht", type: "Verb", hint: "格式: 原形, er/sie/es变位" },
+        { en: "to read", de: "lesen, liest", type: "Verb", hint: "来自 image_7.png" },
+        { en: "to drive / travel", de: "fahren, fährt", type: "Verb", hint: "来自 image_8.png" },
+        { en: "to speak", de: "sprechen, spricht", type: "Verb", hint: "来自 image_9.png" },
+        { en: "to take", de: "nehmen, nimmt", type: "Verb", hint: "来自 image_6.png" },
+        { en: "to eat", de: "essen, isst", type: "Verb", hint: "来自 image_6.png" },
+        { en: "to work", de: "arbeiten, arbeitet", type: "Verb", hint: "注意词尾" }
+    ];
+
+    let currentList = [...vocabData];
+    let currentIndex = 0;
+    let completedCount = 0;
+
+    const elEnglish = document.getElementById('english');
+    const elType = document.getElementById('typeLabel');
+    const elInput = document.getElementById('userInput');
+    const elFeedback = document.getElementById('feedback');
+    const elHint = document.getElementById('hint');
+    const elRemaining = document.getElementById('remaining');
+    const elCompleted = document.getElementById('completed');
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function loadWord() {
+        if (currentList.length === 0) {
+            elEnglish.innerText = "全部完成！🎉";
+            elType.innerText = "DONE";
+            elInput.style.display = "none";
+            elHint.innerText = "你可以刷新页面重新开始。";
+            return;
+        }
+        currentIndex = Math.floor(Math.random() * currentList.length);
+        const word = currentList[currentIndex];
+        elEnglish.innerText = word.en;
+        elType.innerText = word.type;
+        elHint.innerText = word.hint;
+        elInput.value = "";
+        elFeedback.innerHTML = "";
+        elRemaining.innerText = currentList.length;
+        elCompleted.innerText = completedCount;
+    }
+
+    elInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            const userVal = elInput.value.trim();
+            const correctVal = currentList[currentIndex].de;
+
+            if (userVal.toLowerCase() === correctVal.toLowerCase()) {
+                elFeedback.innerHTML = '<span class="success">太棒了! 正确!</span>';
+                currentList.splice(currentIndex, 1);
+                completedCount++;
+                setTimeout(loadWord, 800);
+            } else {
+                elFeedback.innerHTML = '<span class="error">哎呀，拼错了。</span>' + 
+                    '<span class="correct-answer">正确答案: ' + correctVal + '</span>';
+            }
+        }
+    });
+
+    shuffle(currentList);
+    loadWord();
+</script>
+
+</body>
+</html>
